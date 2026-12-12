@@ -1,12 +1,38 @@
-{% extends "base.html" %}
-{% block title %}
-{{ post.title }} | {% if post.location and post.location.is_published %}{{ post.location.name }} |{% endif %} {{ post.pub_date|date:"d E Y" }}
-{% endblock %}
-{% block content %}
-  <article>
-    <p>{{ post.pub_date|date:"d E Y" }} | {% if post.location and post.location.is_published %}{{ post.location.name }}{% else %}Планета Земля{% endif %}<br>
-      <small>От автора @{{ post.author.username }} в категории {% include "includes/category_link.html" %}</small></p>
-    <h3>{{ post.title }}</h3>
-    <p>{{ post.text|linebreaksbr }}</p>
-  </article> 
-{% endblock %}
+def post_detail(request, id):
+    post = get_object_or_404(
+        Post.objects.select_related(
+            'category', 'location', 'author'
+        ),
+        id=id,
+    )
+
+    is_owner = (
+        request.user.is_authenticated
+        and request.user == post.author
+    )
+
+    is_public = (
+        post.is_published
+        and post.pub_date <= timezone.now()
+        and (
+            post.category is None
+            or post.category.is_published
+        )
+    )
+
+    if not is_public and not is_owner:
+        raise Http404
+
+    comments = post.comments.select_related(
+        'author'
+    ).order_by('created_at')
+
+    return render(
+        request,
+        'blog/detail.html',
+        {
+            'post': post,
+            'comments': comments,
+            'form': CommentForm(),
+        },
+    )
