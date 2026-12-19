@@ -1,11 +1,10 @@
-
 {% extends "base.html" %}
 {% load django_bootstrap5 %}
 
 {% block title %}
-  {% if '/edit/' in request.path %}
+  {% if request.resolver_match.url_name == 'edit_post' %}
     Редактирование публикации
-  {% elif '/delete/' in request.path %}
+  {% elif request.resolver_match.url_name == 'delete_post' %}
     Удаление публикации
   {% else %}
     Добавление публикации
@@ -16,9 +15,9 @@
   <div class="col d-flex justify-content-center">
     <div class="card" style="width: 40rem;">
       <div class="card-header">
-        {% if '/edit/' in request.path %}
+        {% if request.resolver_match.url_name == 'edit_post' %}
           Редактирование публикации
-        {% elif '/delete/' in request.path %}
+        {% elif request.resolver_match.url_name == 'delete_post' %}
           Удаление публикации
         {% else %}
           Добавление публикации
@@ -29,7 +28,7 @@
         <form method="post" enctype="multipart/form-data">
           {% csrf_token %}
 
-          {% if '/delete/' not in request.path %}
+          {% if request.resolver_match.url_name != 'delete_post' %}
             {% bootstrap_form form %}
           {% else %}
             <article>
@@ -58,7 +57,7 @@
             </article>
           {% endif %}
 
-          {% if '/delete/' in request.path %}
+          {% if request.resolver_match.url_name == 'delete_post' %}
             {% bootstrap_button button_type="submit" content="Удалить" %}
           {% else %}
             {% bootstrap_button button_type="submit" content="Сохранить" %}

@@ -2,6 +2,7 @@
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -18,6 +19,12 @@ User = get_user_model()
 POSTS_PER_PAGE = 10
 
 
+def add_comment_count(posts):
+    return posts.annotate(
+        comment_count=Count('comments')
+    ).order_by('-pub_date', '-id')
+
+
 def get_published_posts():
     return Post.objects.filter(
         is_published=True,
@@ -25,7 +32,7 @@ def get_published_posts():
         category__is_published=True,
     ).select_related(
         'category', 'location', 'author'
-    ).order_by('-pub_date')
+    )
 
 
 def paginate_posts(request, posts):
@@ -34,7 +41,7 @@ def paginate_posts(request, posts):
 
 
 def index(request):
-    posts = get_published_posts()
+    posts = add_comment_count(get_published_posts())
     page_obj = paginate_posts(request, posts)
     return render(
         request,
@@ -43,12 +50,12 @@ def index(request):
     )
 
 
-def post_detail(request, id):
+def post_detail(request, post_id):
     post = get_object_or_404(
         Post.objects.select_related(
             'category', 'location', 'author'
         ),
-        id=id,
+        id=post_id,
     )
 
     is_owner = (
@@ -91,6 +98,7 @@ def category_posts(request, category_slug):
     )
 
     posts = get_published_posts().filter(category=category)
+    posts = add_comment_count(posts)
     page_obj = paginate_posts(request, posts)
 
     return render(
@@ -118,7 +126,8 @@ def profile(request, username):
 
     posts = posts.select_related(
         'category', 'location', 'author'
-    ).order_by('-pub_date')
+    )
+    posts = add_comment_count(posts)
 
     page_obj = paginate_posts(request, posts)
 
@@ -181,7 +190,7 @@ def edit_post(request, post_id):
     if post.author != request.user:
         return redirect(
             'blog:post_detail',
-            id=post.id,
+            post_id=post.id,
         )
 
     if request.method == 'POST':
@@ -196,7 +205,7 @@ def edit_post(request, post_id):
 
             return redirect(
                 'blog:post_detail',
-                id=post.id,
+                post_id=post.id,
             )
     else:
         form = PostForm(instance=post)
@@ -248,7 +257,7 @@ def add_comment(request, post_id):
 
     return redirect(
         'blog:post_detail',
-        id=post.id,
+        post_id=post.id,
     )
 
 
@@ -274,7 +283,7 @@ def edit_comment(request, post_id, comment_id):
 
             return redirect(
                 'blog:post_detail',
-                id=post_id,
+                post_id=post_id,
             )
     else:
         form = CommentForm(instance=comment)
@@ -306,7 +315,7 @@ def delete_comment(request, post_id, comment_id):
 
         return redirect(
             'blog:post_detail',
-            id=post_id,
+            post_id=post_id,
         )
 
     return render(
